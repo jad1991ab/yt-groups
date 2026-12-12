@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0f0f0f" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<title>مجموعاتي</title>
+<style>
+  :root { --bg:#0f0f0f; --card:#1e1e1e; --text:#f1f1f1; --muted:#aaa; --accent:#ff0033; --border:#303030; }
+  * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); padding:0 12px 24px; }
+  input, select, button { background:#121212; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:.95rem; }
+  input, select { flex:1; min-width:120px; }
+  button { background:var(--accent); border:none; font-weight:bold; cursor:pointer; }
+  button.secondary { background:#2c2c2c; font-weight:normal; }
+  button.danger { background:#5a1a1a; font-weight:normal; }
+  button:disabled { opacity:.5; }
+
+  /* الشريط العلوي */
+  .bar { position:sticky; top:0; z-index:5; background:var(--bg); display:flex; align-items:center; gap:6px; padding:10px 0 8px; }
+  .bar .title { flex:1; font-size:1.05rem; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar button { padding:9px 12px; }
+  .bar .ib { background:#2c2c2c; font-weight:normal; min-width:42px; }
+
+  .tabs { display:flex; gap:8px; overflow-x:auto; padding-bottom:8px; margin-bottom:10px; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:8px 14px; white-space:nowrap; cursor:pointer; }
+  .tab.active { background:var(--text); color:#000; font-weight:bold; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px; }
+  .video-card { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+  .video-card img { width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; }
+  .video-info { padding:10px; flex:1; display:flex; flex-direction:column; justify-content:space-between; }
+  .video-title { font-size:.95rem; font-weight:bold; margin-bottom:6px; line-height:1.4; }
+  .video-meta { font-size:.8rem; color:var(--muted); margin-bottom:10px; }
+  .btns { display:flex; gap:6px; }
+  .open-btn { flex:1; display:block; text-align:center; background:var(--accent); color:#fff; text-decoration:none; padding:9px; border-radius:8px; font-weight:bold; font-size:.9rem; }
+  .open-btn.alt { background:#2c2c2c; flex:0 0 auto; padding:9px 12px; }
+  .status { color:var(--muted); text-align:center; padding:20px; white-space:pre-line; }
+  .err { color:#ff8a8a; }
+  small { color:var(--muted); display:block; margin-top:4px; }
+
+  /* القائمة الجانبية */
+  #ov { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:20; opacity:0; pointer-events:none; transition:opacity .2s; }
+  #ov.show { opacity:1; pointer-events:auto; }
+  #drawer { position:fixed; top:0; bottom:0; inset-inline-start:0; width:min(88vw,380px); background:var(--card); border-inline-end:1px solid var(--border); z-index:21;
+            transform:translateX(100%); transition:transform .22s ease; display:flex; flex-direction:column; }
+  #drawer.show { transform:translateX(0); }
+  .dh { display:flex; align-items:center; gap:8px; padding:12px; border-bottom:1px solid var(--border); }
+  .dh h2 { flex:1; margin:0; font-size:1rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .db { flex:1; overflow-y:auto; padding:12px; }
+  .sec { margin-bottom:18px; }
+  .sec h3 { margin:0 0 8px; font-size:.9rem; color:var(--muted); font-weight:normal; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .ch-row { display:flex; align-items:center; gap:8px; padding:10px 6px; border-bottom:1px solid var(--border); }
+  .ch-row .nm { flex:1; font-size:.92rem; }
+  .ch-row button { background:#3a1f1f; color:#ff8a8a; padding:6px 11px; font-weight:bold; }
+  .empty { color:var(--muted); padding:14px 4px; font-size:.9rem; }
+
+  /* نافذة اختيار القنوات */
+  #picker { position:fixed; inset:0; background:var(--bg); z-index:30; display:none; flex-direction:column; padding:12px; }
+  #picker.show { display:flex; }
+  .pk-head { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .pk-head h2 { font-size:1.05rem; margin:0; flex:1; }
+  #pkList { flex:1; overflow-y:auto; border:1px solid var(--border); border-radius:10px; background:var(--card); margin-top:8px; }
+  .subrow { display:flex; align-items:center; gap:10px; padding:11px 12px; border-bottom:1px solid var(--border); cursor:pointer; }
+  .subrow:last-child { border-bottom:none; }
+  .subrow input { flex:0 0 22px; width:22px; height:22px; min-width:0; accent-color:var(--accent); }
+  .subrow .nm { flex:1; font-size:.95rem; }
+  .subrow .bd { font-size:.72rem; color:var(--muted); }
+  .pk-foot { padding-top:8px; color:var(--muted); font-size:.85rem; text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="title" id="barTitle">📁 مجموعاتي</div>
+  <button id="hPick">☑ اختيار</button>
+  <button class="ib" id="hRefresh" title="تحديث">↻</button>
+  <button class="ib" id="hChannels" title="قنوات المجموعة">☰</button>
+  <button class="ib" id="hSettings" title="الإعدادات">⚙</button>
+</div>
+
+<div id="tabs" class="tabs"></div>
+<div id="feed" class="grid"></div>
+<div id="status" class="status">اختر مجموعة أو أضف قنوات لعرض أحدث الفيديوهات.</div>
+
+<!-- القائمة الجانبية -->
+<div id="ov"></div>
+<aside id="drawer">
+  <div class="dh">
+    <h2 id="dTitle"></h2>
+    <button class="secondary" id="dClose">إغلاق ✕</button>
+  </div>
+  <div class="db">
+    <!-- وضع القنوات -->
+    <div id="dChannels">
+      <div class="row">
+        <button id="dPick" style="flex:1">☑ اختيار من اشتراكاتي</button>
+      </div>
+      <div id="chList"></div>
+    </div>
+
+    <!-- وضع الإعدادات -->
+    <div id="dSettings">
+      <div class="sec">
+        <h3>مجموعة جديدة</h3>
+        <div class="row">
+          <input id="groupNameInput" placeholder="اسم المجموعة (مثال: تقنية)" />
+          <button id="addGroupBtn">+ إضافة</button>
+        </div>
+        <div class="row">
+          <button class="danger" id="delGroupBtn" style="flex:1">حذف المجموعة الحالية</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>اشتراكاتك</h3>
+        <div class="row">
+          <button class="secondary" id="subsImportBtn" style="flex:1">📥 استيراد اشتراكاتي (subscriptions.csv)</button>
+        </div>
+        <small id="subsInfo"></small>
+      </div>
+
+      <div class="sec">
+        <h3>إضافة قناة يدويًا</h3>
+        <div class="row">
+          <select id="groupSelect"></select>
+        </div>
+        <div class="row">
+          <input id="channelNameInput" placeholder="اسم القناة (اختياري)" />
+        </div>
+        <div class="row">
+          <input id="channelIdInput" placeholder="UC... أو @handle أو رابط القناة" />
+          <button id="addChannelBtn">+ إضافة</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>التشغيل</h3>
+        <div class="row">
+          <input id="pkgInput" placeholder="اسم حزمة التطبيق" />
+        </div>
+        <small>الافتراضي: app.revanced.android.youtube</small>
+      </div>
+
+      <div class="sec">
+        <h3>نسخ احتياطي</h3>
+        <div class="row">
+          <button class="secondary" id="exportBtn" style="flex:1">تصدير</button>
+          <button class="secondary" id="importBtn" style="flex:1">استيراد</button>
+        </div>
+        <small id="storageWarn"></small>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- نافذة اختيار القنوات من الاشتراكات -->
+<div id="picker">
+  <div class="pk-head">
+    <h2>اختر قنوات للمجموعة:</h2>
+    <button id="pkClose">تم ✓</button>
+  </div>
+  <div class="row" style="margin:0">
+    <select id="pkGroup"></select>
+  </div>
+  <div class="row" style="margin:8px 0 0">
+    <input id="pkSearch" placeholder="🔍 ابحث في اشتراكاتك..." />
+  </div>
+  <div id="pkList"></div>
+  <div class="pk-foot" id="pkFoot"></div>
+</div>
+
+<script>
+(function () {
+  const KEY = 'yt_groups_v2';
+  const FC_KEY = 'yt_feed_cache_v1';
+  const FRESH_MS = 10 * 60 * 1000;
+  const DEFAULT_PKG = 'app.revanced.android.youtube';
+  const ALL = '__all__';
+  let storageOK = true;
+
+  function $(id) { return document.getElementById(id); }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { storageOK = false; }
+    return null;
+  }
+  let data = load() || { groups: { 'قنواتي المختارة': [] }, activeGroup: 'قنواتي المختارة', pkg: DEFAULT_PKG, subs: [] };
+  if (!data.pkg) data.pkg = DEFAULT_PKG;
+  if (!Array.isArray(data.subs)) data.subs = [];
+
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch (e) { storageOK = false; }
+    $('storageWarn').textContent = storageOK ? '' :
+      '⚠️ المتصفح لا يسمح بالحفظ هنا، لن تُحفظ البيانات. افتح الصفحة عبر رابط https.';
+  }
+
+  /* ---------- ذاكرة مؤقتة للفيديوهات ---------- */
+  let fc = {};
+  try { fc = JSON.parse(localStorage.getItem(FC_KEY)) || {}; } catch (e) { fc = {}; }
+  function fcSave() {
+    try { localStorage.setItem(FC_KEY, JSON.stringify(fc)); }
+    catch (e) { try { fc = {}; localStorage.removeItem(FC_KEY); } catch (_) {} }
+  }
+  const revive = items => items.map(v => ({ id: v.id, title: v.title, channel: v.channel, pubDate: new Date(v.pubDate) }));
+
+  /* ---------- جلب البيانات ---------- */
+  async function fetchWithTimeout(url, ms = 15000) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r;
+    } finally { clearTimeout(t); }
+  }
+
+  const PROXIES = [
+    u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+    u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+    u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
+  ];
+
+  async function fetchTextViaProxy(url) {
+    let lastErr;
+    for (const p of PROXIES) {
+      try { return await (await fetchWithTimeout(p(url))).text(); }
+      catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('proxy failed');
+  }
+
+  function safeDate(s) { const d = new Date(s); return isNaN(d) ? new Date(0) : d; }
+
+  function parseAtom(xmlText, name) {
+    const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+    if (doc.querySelector('parsererror')) throw new Error('bad xml');
+    const out = [];
+    doc.querySelectorAll('entry').forEach(e => {
+      const get = sel => { const n = e.querySelector(sel); return n ? n.textContent : ''; };
+      const id = get('videoId') || get('id').split(':').pop();
+      if (!id) return;
+      out.push({ id, title: get('title'), pubDate: safeDate(get('published')), channel: name || get('author > name') });
+    });
+    return out;
+  }
+
+  async function fetchChannel(ch) {
+    const rss = 'https://www.youtube.com/feeds/videos.xml?channel_id=' + ch.id;
+    try {
+      const r = await fetchWithTimeout('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rss));
+      const j = await r.json();
+      if (j.status === 'ok' && j.items && j.items.length) {
+        return j.items.map(it => {
+          const m = (it.link || '').match(/[?&]v=([\w-]{11})/) || (it.guid || '').match(/([\w-]{11})$/);
+          return { id: m ? m[1] : '', title: it.title, pubDate: safeDate((it.pubDate || '').replace(' ', 'T') + 'Z'), channel: ch.name || it.author };
+        }).filter(v => v.id);
+      }
+    } catch (e) { /* بديل */ }
+    return parseAtom(await fetchTextViaProxy(rss), ch.name);
+  }
+
+  async function getChannel(ch, force) {
+    const c = fc[ch.id];
+    if (!force && c && Date.now() - c.t < FRESH_MS) return revive(c.items);
+    try {
+      const items = await fetchChannel(ch);
+      fc[ch.id] = { t: Date.now(), items: items.map(v => ({ id: v.id, title: v.title, channel: v.channel, pubDate: v.pubDate.toISOString() })) };
+      return items;
+    } catch (e) {
+      if (c) return revive(c.items);
+      throw e;
+    }
+  }
+
+  async function pool(items, limit, fn) {
+    const res = new Array(items.length);
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (i < items.length) {
+        const k = i++;
+        try { res[k] = { ok: true, v: await fn(items[k]) }; }
+        catch (e) { res[k] = { ok: false, e }; }
+      }
+    }));
+    return res;
+  }
+
+  async function resolveChannelId(input) {
+    input = input.trim();
+    const m = input.match(/(UC[\w-]{22})/);
+    if (m) return m[1];
+    let handle = null;
+    const h = input.match(/@([\w.\-]+)/);
+    if (h) handle = h[1];
+    else if (/^[\w.\-]+$/.test(input)) handle = input;
+    if (!handle) return null;
+    const html = await fetchTextViaProxy('https://www.youtube.com/@' + handle);
+    const r = html.match(/"channelId":"(UC[\w-]{22})"/) || html.match(/channel_id=(UC[\w-]{22})/) || html.match(/"externalId":"(UC[\w-]{22})"/);
+    return r ? r[1] : null;
+  }
+
+  function revancedLink(id) {
+    const web = 'https://www.youtube.com/watch?v=' + id;
+    return 'intent://www.youtube.com/watch?v=' + id +
+      '#Intent;scheme=https;action=android.intent.action.VIEW;package=' + encodeURIComponent(data.pkg) +
+      ';S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+  }
+
+  /* ---------- استيراد الاشتراكات ---------- */
+  function parseCSV(t) {
+    const rows = []; let row = [], f = '', q = false;
+    t = t.replace(/^﻿/, '');
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (q) {
+        if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; }
+        else f += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && t[i + 1] === '\n') i++;
+        row.push(f); rows.push(row); row = []; f = '';
+      } else f += c;
+    }
+    if (f || row.length) { row.push(f); rows.push(row); }
+    return rows;
+  }
+
+  function parseSubs(text) {
+    const out = [];
+    if (/<opml|<outline/i.test(text)) {
+      const doc = new DOMParser().parseFromString(text, 'text/xml');
+      doc.querySelectorAll('outline').forEach(o => {
+        const x = (o.getAttribute('xmlUrl') || '') + ' ' + (o.getAttribute('htmlUrl') || '');
+        const m = x.match(/(UC[\w-]{22})/);
+        if (m) out.push({ id: m[1], name: o.getAttribute('text') || o.getAttribute('title') || m[1] });
+      });
+      return out;
+    }
+    const rows = parseCSV(text);
+    const titleIdx = rows.length ? rows[0].findIndex(c => /title|عنوان|name/i.test(c)) : -1;
+    rows.forEach(r => {
+      const id = r.map(c => c.trim()).find(c => /^UC[\w-]{22}$/.test(c));
+      if (!id) return;
+      let name = titleIdx >= 0 ? (r[titleIdx] || '').trim() : '';
+      if (!name) name = (r.find(c => c && c.trim() !== id && !/^https?:/i.test(c.trim())) || id).trim();
+      out.push({ id, name });
+    });
+    return out;
+  }
+
+  function pickFile(cb) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = ev => cb(String(ev.target.result || ''));
+      rd.readAsText(f);
+    };
+    input.click();
+  }
+
+  function importSubsFile() {
+    pickFile(text => {
+      if (text.slice(0, 2) === 'PK') { alert('هذا ملف مضغوط (zip). فك الضغط أولًا ثم اختر subscriptions.csv'); return; }
+      const list = parseSubs(text);
+      if (!list.length) { alert('لم أجد قنوات في هذا الملف. اختر ملف subscriptions.csv من Google Takeout.'); return; }
+      const map = new Map(data.subs.map(s => [s.id, s]));
+      list.forEach(s => map.set(s.id, s));
+      data.subs = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+      persist(); renderUI();
+      alert('تم استيراد ' + list.length + ' قناة ✓');
+      closeDrawer();
+      openPicker();
+    });
+  }
+
+  /* ---------- القائمة الجانبية ---------- */
+  let drawerMode = null;
+  let feedDirty = false;
+
+  function realGroups() { return Object.keys(data.groups); }
+  function currentRealGroup() { return data.activeGroup !== ALL && data.groups[data.activeGroup] ? data.activeGroup : realGroups()[0]; }
+
+  function openDrawer(mode) {
+    drawerMode = mode;
+    $('dChannels').style.display = mode === 'channels' ? 'block' : 'none';
+    $('dSettings').style.display = mode === 'settings' ? 'block' : 'none';
+    renderDrawer();
+    $('ov').classList.add('show');
+    $('drawer').classList.add('show');
+  }
+  function closeDrawer() {
+    $('ov').classList.remove('show');
+    $('drawer').classList.remove('show');
+    drawerMode = null;
+    if (feedDirty) { feedDirty = false; loadFeed(); }
+  }
+
+  function renderDrawer() {
+    if (drawerMode === 'channels') {
+      const isAll = data.activeGroup === ALL;
+      const g = data.activeGroup;
+      const list = $('chList');
+      list.innerHTML = '';
+      $('dTitle').textContent = isAll ? 'كل القنوات' : 'قنوات «' + g + '»';
+      const chans = isAll ? allChannels() : (data.groups[g] || []);
+      $('dPick').style.display = isAll ? 'none' : '';
+      if (!chans.length) {
+        const d = document.createElement('div'); d.className = 'empty';
+        d.textContent = 'لا توجد قنوات هنا بعد. اضغط "اختيار من اشتراكاتي".';
+        list.appendChild(d); return;
+      }
+      chans.forEach(c => {
+        const row = document.createElement('div'); row.className = 'ch-row';
+        const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.name; nm.dir = 'auto';
+        row.appendChild(nm);
+        if (!isAll) {
+          const x = document.createElement('button'); x.textContent = '×';
+          x.addEventListener('click', () => {
+            const arr = data.groups[g]; const i = arr.findIndex(z => z.id === c.id);
+            if (i >= 0) arr.splice(i, 1);
+            persist(); feedDirty = true; renderUI(); renderDrawer();
+          });
+          row.appendChild(x);
+        }
+        list.appendChild(row);
+      });
+    } else if (drawerMode === 'settings') {
+      $('dTitle').textContent = 'الإعدادات';
+      $('subsInfo').textContent = data.subs.length ? ('اشتراكاتك المستوردة: ' + data.subs.length + ' قناة') : 'لم تستورد اشتراكاتك بعد.';
+      $('pkgInput').value = data.pkg;
+      const sel = $('groupSelect'); sel.innerHTML = '';
+      realGroups().forEach(g => {
+        const o = document.createElement('option');
+        o.value = g; o.textContent = g; o.selected = g === currentRealGroup();
+        sel.appendChild(o);
+      });
+    }
+  }
+
+  /* ---------- نافذة الاختيار ---------- */
+  let pickerDirty = false;
+
+  function openPicker() {
+    if (!data.subs.length) {
+      alert('استورد اشتراكاتك أولًا: ⚙ ← 📥 استيراد اشتراكاتي (ملف subscriptions.csv من Google Takeout).');
+      return;
+    }
+    pickerDirty = false;
+    const sel = $('pkGroup'); sel.innerHTML = '';
+    const cur = currentRealGroup();
+    realGroups().forEach(g => {
+      const o = document.createElement('option');
+      o.value = g; o.textContent = g; o.selected = g === cur;
+      sel.appendChild(o);
+    });
+    $('pkSearch').value = '';
+    $('picker').classList.add('show');
+    renderPicker();
+  }
+
+  function closePicker() {
+    $('picker').classList.remove('show');
+    const g = $('pkGroup').value;
+    if (g && data.groups[g]) data.activeGroup = g;
+    persist(); renderUI();
+    if (pickerDirty) loadFeed(); else if (!$('feed').children.length) loadFeed();
+  }
+
+  function renderPicker() {
+    const group = $('pkGroup').value;
+    const q = $('pkSearch').value.trim().toLowerCase();
+    const list = $('pkList'); list.innerHTML = '';
+    const inGroup = new Set((data.groups[group] || []).map(c => c.id));
+    data.subs.filter(s => !q || s.name.toLowerCase().includes(q)).forEach(s => {
+      const lab = document.createElement('label'); lab.className = 'subrow';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = inGroup.has(s.id);
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.name; nm.dir = 'auto';
+      const bd = document.createElement('span'); bd.className = 'bd';
+      bd.textContent = Object.keys(data.groups).filter(g => g !== group && data.groups[g].some(c => c.id === s.id)).join('، ');
+      cb.addEventListener('change', () => {
+        const arr = data.groups[group];
+        const idx = arr.findIndex(c => c.id === s.id);
+        if (cb.checked && idx < 0) arr.push({ name: s.name, id: s.id });
+        if (!cb.checked && idx >= 0) arr.splice(idx, 1);
+        pickerDirty = true; persist(); updatePickerFoot();
+      });
+      lab.append(cb, nm, bd);
+      list.appendChild(lab);
+    });
+    updatePickerFoot();
+  }
+
+  function updatePickerFoot() {
+    const g = $('pkGroup').value;
+    $('pkFoot').textContent = 'المحدد في "' + g + '": ' + (data.groups[g] || []).length + ' قناة • إجمالي اشتراكاتك: ' + data.subs.length;
+  }
+
+  /* ---------- الواجهة ---------- */
+  function allChannels() {
+    const seen = new Map();
+    realGroups().forEach(g => data.groups[g].forEach(c => { if (!seen.has(c.id)) seen.set(c.id, c); }));
+    return Array.from(seen.values());
+  }
+  function channelsOfActive() {
+    return data.activeGroup === ALL ? allChannels() : (data.groups[data.activeGroup] || []);
+  }
+
+  function renderUI() {
+    const names = realGroups();
+    if (data.activeGroup !== ALL && !data.groups[data.activeGroup]) data.activeGroup = names[0] || ALL;
+
+    const tabs = $('tabs'); tabs.innerHTML = '';
+    const mk = (label, key) => {
+      const d = document.createElement('div');
+      d.className = 'tab' + (key === data.activeGroup ? ' active' : '');
+      d.textContent = label;
+      d.addEventListener('click', () => { data.activeGroup = key; persist(); renderUI(); loadFeed(); });
+      tabs.appendChild(d);
+    };
+    mk('الكل (' + allChannels().length + ')', ALL);
+    names.forEach(g => mk(g + ' (' + data.groups[g].length + ')', g));
+
+    $('barTitle').textContent = data.activeGroup === ALL ? '📁 كل القنوات' : '📁 ' + data.activeGroup;
+  }
+
+  let loadToken = 0;
+
+  function renderVideos(all, failed, loading) {
+    const feed = $('feed'), status = $('status');
+    feed.innerHTML = '';
+    all.slice(0, 60).forEach(v => {
+      const card = document.createElement('div'); card.className = 'video-card';
+      const date = v.pubDate.getTime() ? v.pubDate.toISOString().slice(0, 10) : '';
+      card.innerHTML =
+        '<img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + esc(v.id) + '/hqdefault.jpg">' +
+        '<div class="video-info"><div>' +
+        '<div class="video-title" dir="auto">' + esc(v.title) + '</div>' +
+        '<div class="video-meta"><bdi>' + esc(v.channel || '') + '</bdi> • <bdi>' + esc(date) + '</bdi></div></div>' +
+        '<div class="btns">' +
+        '<a class="open-btn" href="' + revancedLink(v.id) + '">▶ تشغيل</a>' +
+        '<a class="open-btn alt" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(v.id) + '">🌐</a>' +
+        '</div></div>';
+      feed.appendChild(card);
+    });
+    status.className = 'status' + (failed && failed.length ? ' err' : '');
+    status.textContent = loading ? 'جاري التحديث...' : (failed && failed.length ? 'تعذر جلب: ' + failed.join('، ') : '');
+  }
+
+  function collect(lists) {
+    const map = new Map();
+    lists.forEach(l => l.forEach(v => { if (!map.has(v.id)) map.set(v.id, v); }));
+    return Array.from(map.values()).sort((a, b) => b.pubDate - a.pubDate);
+  }
+
+  async function loadFeed(force) {
+    const token = ++loadToken;
+    const channels = channelsOfActive();
+    const feed = $('feed'), status = $('status');
+    status.className = 'status';
+    if (!channels.length) {
+      feed.innerHTML = '';
+      status.textContent = 'لا توجد قنوات هنا بعد.\nاضغط "☑ اختيار" لإضافة قنوات من اشتراكاتك.';
+      return;
+    }
+    // عرض فوري من الذاكرة المؤقتة
+    const cached = channels.filter(c => fc[c.id]).map(c => revive(fc[c.id].items));
+    if (cached.length) renderVideos(collect(cached), [], true);
+    else { feed.innerHTML = ''; status.textContent = 'جاري جلب أحدث الفيديوهات...'; }
+
+    const results = await pool(channels, 6, ch => getChannel(ch, force));
+    if (token !== loadToken) return;
+    fcSave();
+
+    const lists = [], failed = [];
+    results.forEach((r, i) => { if (r.ok) lists.push(r.v); else failed.push(channels[i].name); });
+    const all = collect(lists);
+    if (!all.length) {
+      feed.innerHTML = '';
+      status.className = 'status err';
+      status.textContent = 'تعذر جلب الفيديوهات.\nتأكد من الإنترنت ثم اضغط ↻';
+      return;
+    }
+    renderVideos(all, failed, false);
+  }
+
+  /* ---------- الأحداث ---------- */
+  $('hPick').addEventListener('click', openPicker);
+  $('hRefresh').addEventListener('click', () => loadFeed(true));
+  $('hChannels').addEventListener('click', () => openDrawer('channels'));
+  $('hSettings').addEventListener('click', () => openDrawer('settings'));
+  $('dClose').addEventListener('click', closeDrawer);
+  $('ov').addEventListener('click', closeDrawer);
+  $('dPick').addEventListener('click', () => { closeDrawer(); openPicker(); });
+
+  $('pkClose').addEventListener('click', closePicker);
+  $('pkGroup').addEventListener('change', renderPicker);
+  $('pkSearch').addEventListener('input', renderPicker);
+  $('subsImportBtn').addEventListener('click', importSubsFile);
+
+  $('addGroupBtn').addEventListener('click', () => {
+    const name = $('groupNameInput').value.trim();
+    if (!name || name === ALL || data.groups[name]) return;
+    data.groups[name] = [];
+    data.activeGroup = name;
+    $('groupNameInput').value = '';
+    persist(); renderUI(); renderDrawer(); closeDrawer(); loadFeed();
+  });
+
+  $('delGroupBtn').addEventListener('click', () => {
+    if (data.activeGroup === ALL) { alert('افتح مجموعة محددة أولًا لحذفها.'); return; }
+    if (realGroups().length <= 1) { alert('لا يمكن حذف آخر مجموعة.'); return; }
+    if (!confirm('حذف المجموعة "' + data.activeGroup + '"؟')) return;
+    delete data.groups[data.activeGroup];
+    data.activeGroup = realGroups()[0];
+    persist(); renderUI(); closeDrawer(); loadFeed();
+  });
+
+  $('addChannelBtn').addEventListener('click', async () => {
+    const group = $('groupSelect').value;
+    const raw = $('channelIdInput').value.trim();
+    if (!group || !raw) return;
+    const btn = $('addChannelBtn');
+    btn.disabled = true; btn.textContent = '...';
+    try {
+      const id = await resolveChannelId(raw);
+      if (!id) { alert('تعذر استخراج معرّف القناة. استخدم المعرّف الذي يبدأ بـ UC.'); return; }
+      if (data.groups[group].some(c => c.id === id)) { alert('القناة موجودة بالفعل في هذه المجموعة.'); return; }
+      const sub = data.subs.find(s => s.id === id);
+      const name = $('channelNameInput').value.trim() || (sub && sub.name) || (raw.startsWith('UC') ? 'قناة' : raw.replace(/^.*\//, ''));
+      data.groups[group].push({ name, id });
+      data.activeGroup = group;
+      $('channelNameInput').value = ''; $('channelIdInput').value = '';
+      persist(); renderUI(); closeDrawer(); loadFeed();
+    } catch (e) {
+      alert('فشل التحقق من القناة. جرّب لصق المعرّف UC... مباشرة.');
+    } finally { btn.disabled = false; btn.textContent = '+ إضافة'; }
+  });
+
+  $('pkgInput').addEventListener('change', e => { data.pkg = e.target.value.trim() || DEFAULT_PKG; persist(); loadFeed(); });
+
+  $('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'yt-groups-backup.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  $('importBtn').addEventListener('click', () => {
+    pickFile(text => {
+      try {
+        const d = JSON.parse(text);
+        if (!d.groups) throw 0;
+        data = d; if (!data.pkg) data.pkg = DEFAULT_PKG; if (!Array.isArray(data.subs)) data.subs = [];
+        persist(); renderUI(); closeDrawer(); loadFeed();
+      } catch (_) { alert('ملف غير صالح'); }
+    });
+  });
+
+  // زر الرجوع في أندرويد يغلق النوافذ المفتوحة بدل الخروج
+  window.addEventListener('popstate', () => {
+    if ($('picker').classList.contains('show')) closePicker();
+    else if (drawerMode) closeDrawer();
+  });
+  const pushState = () => { try { history.pushState({ o: 1 }, ''); } catch (e) {} };
+  ['hPick', 'hChannels', 'hSettings'].forEach(id => $(id).addEventListener('click', pushState));
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  persist(); renderUI(); loadFeed();
+})();
+</script>
+</body>
+</html>
